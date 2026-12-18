@@ -1,0 +1,135 @@
+{
+  "name": "VELIN AI Image Generation (72agi.com)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## VELIN AI image generation — flat $0.010-$0.037/image, failed = free\n\n1. Get an API key at https://72agi.com\n2. In the **Generate image (VELIN)** node, replace `YOUR_VELIN_API_KEY` in the Authorization header.\n3. Edit `model` / `prompt` / `size` in the JSON body and execute.\n\nModels: nano-banana-3, nano-banana-pro, gpt-image-2.6-flare, midjourney-v9, seedream-5.0, flux-2-pro + 48 more. Docs: https://72agi.com/n8n-image-api.html",
+        "height": 220,
+        "width": 480
+      },
+      "id": "note-1",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, 180]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-1",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [280, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://72agi.com/v1/images/generations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer YOUR_VELIN_API_KEY" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"nano-banana-3\",\n  \"prompt\": \"a product photo of a ceramic mug on a marble table, soft morning light\",\n  \"size\": \"1024x1024\"\n}",
+        "options": { "timeout": 300000 }
+      },
+      "id": "http-1",
+      "name": "Generate image (VELIN)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 460]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.data[0].url }}",
+              "rightValue": "",
+              "operator": { "type": "string", "operation": "notEmpty", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-1",
+      "name": "Image ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [800, 460]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "a1", "name": "image_url", "value": "={{ $json.data[0].url }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-1",
+      "name": "Image URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1060, 380]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "wait-1",
+      "name": "Wait 5s (async task)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1060, 560],
+      "webhookId": "velin-wait"
+    },
+    {
+      "parameters": {
+        "url": "=https://72agi.com/v1/tasks/{{ $json.task_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer YOUR_VELIN_API_KEY" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "http-2",
+      "name": "Poll task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 560]
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [[{ "node": "Generate image (VELIN)", "type": "main", "index": 0 }]]
+    },
+    "Generate image (VELIN)": {
+      "main": [[{ "node": "Image ready?", "type": "main", "index": 0 }]]
+    },
+    "Image ready?": {
+      "main": [
+        [{ "node": "Image URL", "type": "main", "index": 0 }],
+        [{ "node": "Wait 5s (async task)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait 5s (async task)": {
+      "main": [[{ "node": "Poll task", "type": "main", "index": 0 }]]
+    },
+    "Poll task": {
+      "main": [[{ "node": "Image ready?", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "meta": { "templateCredsSetupCompleted": true }
+}
